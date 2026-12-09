@@ -1,0 +1,124 @@
+import { postMetadata, postSchema } from "@/lib/seo";
+import JsonLd from "@/components/JsonLd";
+
+export const metadata = postMetadata("omise-webhook-idempotency");
+
+<JsonLd data={postSchema("omise-webhook-idempotency")} />
+
+# รับเงินผ่าน Omise ให้ไม่นับซ้ำ: สตางค์, HMAC และ idempotency
+
+*ก.ย. 2026 · Full-Stack*
+
+
+DevDonate เป็นแพลตฟอร์มรับบริจาคสำหรับสตรีมเมอร์ เขียนด้วย Next.js กับ MongoDB ส่วนที่ผมระวังที่สุดคือเส้นทางของเงิน เพราะ webhook จาก payment gateway มาซ้ำได้ มาช้าได้ หรือมีคนปลอมยิงมาได้ โพสต์นี้ไล่ตามโค้ดจริงตั้งแต่ตัดบัตรจนถึงจอ OBS
+
+## หลักข้อแรก: ผลจากการตัดบัตรแบบ sync ยังเชื่อไม่ได้
+
+ตอนผู้บริจาคกดจ่าย `DonationService.createDonation` จะสร้าง record สถานะ `PENDING` ก่อน แล้วเรียก Omise ด้วยยอดที่แปลงเป็นสตางค์ (`Math.round(amount * 100)`) จากนั้นเก็บแค่ `chargeId` ไว้ ไม่เปลี่ยนสถานะ ไม่บวกยอด ไม่ยิง alert
+
+comment ในโค้ดอธิบายเหตุผลไว้ว่า response ฝั่ง client ยัง spoof หรือ race ได้ และการจ่ายแบบ 3DS หรือ PromptPay ตอนนั้นยังไม่ได้จ่ายจริง จึงให้ webhook `charge.complete` ที่ตรวจลายเซ็นแล้วเป็น single source of truth ที่เดียว
+
+## เก็บเงินเป็นสตางค์ (integer)
+
+`lib/money.ts` เปิดไฟล์ด้วยตัวอย่างที่ทุกคนเคยเจอ `0.1 + 0.2` ไม่เท่ากับ `0.3` และค่าธรรมเนียม 3.5% ของ 100 บาทออกมาเป็น `3.5000000000000004` ทางแก้คือเก็บทุกอย่างที่เป็นเงินเป็นจำนวนเต็มหน่วยสตางค์
+
+- branded type `Satang` ให้ TypeScript เตือนเวลาเอาบาทกับสตางค์มาปนกัน
+- `calculateFeeSatang` ใช้ `Math.floor` ปัดค่าธรรมเนียมลง ให้ผลดีกับสตรีมเมอร์
+- ฟิลด์ `amountSatang`, `feeSatang` ใน Mongoose schema มี validator บังคับว่าต้องเป็น integer
+
+schema ยังมีฟิลด์ `amount` ที่เป็นบาทไว้แสดงผล comment ใน `lib/realtime.ts` (BUG-B) บันทึกไว้ว่าตอนแรก webhook ส่งไปแต่ `amountSatang` ขณะที่ widget บน OBS อ่าน `amount` ยอดบนจอเลยกลายเป็น `NaN` ตอนนี้จึงแปลงเป็นบาทตรงจุดที่ส่งออก ข้างในระบบใช้สตางค์ทั้งหมด
+
+## ตรวจลายเซ็น webhook
+
+route `app/api/webhooks/omise/route.ts` อ่าน body เป็น text ดิบก่อน (`request.text()`) แล้วตรวจลายเซ็นจาก header `x-omise-signature` ก่อน parse JSON เพราะ HMAC ต้องคำนวณจาก byte ที่ได้รับมาจริง
+
+```ts
+export function verifyWebhookSignature(payload: string, signature: string): boolean {
+  if (!omiseConfig.webhookSecret) {
+    omiseLogger.error('OMISE_WEBHOOK_SECRET is not configured');
+    return false;
+  }
+  try {
+    const hmac = crypto.createHmac('sha256', omiseConfig.webhookSecret);
+    const digest = hmac.update(payload).digest('hex');
+    const signatureBuffer = Buffer.from(signature);
+    const digestBuffer = Buffer.from(digest);
+    if (signatureBuffer.length !== digestBuffer.length) return false;
+    return crypto.timingSafeEqual(signatureBuffer, digestBuffer);
+  } catch {
+    return false;
+  }
+}
+```
+
+ไม่มี secret ให้ return `false` (fail closed), เทียบด้วย `timingSafeEqual` กัน timing attack และเช็กความยาวก่อนเพราะ `timingSafeEqual` จะ throw ถ้า buffer ยาวไม่เท่ากัน ลายเซ็นไม่ผ่านตอบ 401 ทันที ผ่านแล้วค่อย parse ด้วย Zod เพื่อกันกรณี Omise เปลี่ยนรูปแบบข้อมูล
+
+## Idempotency สามชั้น
+
+Omise จะ retry webhook ถ้าเราตอบไม่สำเร็จ และ event เดียวกันอาจมาถึงพร้อมกันสองครั้ง เลยกันไว้สามชั้น
+
+**ชั้นที่ 1 ระดับ event** ก่อนทำอะไร หา `Donation` ที่มี `omiseEventId` ตรงกัน ถ้าเจอตอบ `200` พร้อม `duplicate: true` ให้ Omise หยุด retry
+
+**ชั้นที่ 2 ระดับ charge** ใน `completeCharge` ถ้า donation อยู่ในสถานะที่ถือว่าได้เงินแล้ว ก็ return เฉยๆ
+
+**ชั้นที่ 3 ระดับฐานข้อมูล** มี unique sparse index ทั้ง `chargeId` และ `omiseEventId` ถ้าสอง request แข่งกันผ่านสองชั้นแรกมาได้พร้อมกัน ตัวที่ช้ากว่าจะชน `E11000`
+
+```ts
+if (['SUCCESSFUL', 'held', 'available'].includes(donation.status)) {
+  return;
+}
+// ... คำนวณ amountSatang / feeSatang / netSatang
+try {
+  await Donation.updateOne(
+    { _id: donation._id },
+    { $set: { status: 'held', chargeId, omiseEventId: eventId || undefined,
+              amountSatang, feeSatang, netSatang, heldUntil, updatedAt: new Date() } }
+  );
+} catch (err: any) {
+  // E11000 = duplicate key (race condition) — อีก webhook แซงเราไปแล้ว
+  if (err?.code === 11000) return;
+  throw err;
+}
+```
+
+สถานะหลังจ่ายสำเร็จไม่ใช่ "พร้อมถอน" ทันที แต่เป็น `held` พร้อม `heldUntil` ตามช่องทางจ่าย (บัตร 14 วัน, PromptPay 3 วัน, อื่นๆ 7 วัน)
+
+status code ที่ตอบก็สำคัญ ข้อมูลไม่ผ่าน Zod ตอบ 400, event ที่ไม่สนใจตอบ 200 แบบ `ignored` ส่วน DB ล่มหรือ error ระหว่างประมวลผลตอบ 500 โดยตั้งใจ เพื่อให้ Omise ส่งมาใหม่ตอนระบบกลับมา ซึ่งปลอดภัยเพราะมี idempotency รองรับอยู่แล้ว
+
+## ถ้า webhook ไม่มาเลย
+
+commit เดือนกันยายนเพิ่ม `reconcilePendingCharge` สำหรับกรณีที่ webhook ไม่มาถึง (เช่นยังไม่ได้ตั้ง endpoint) ถ้า donation ยัง `PENDING` ระบบจะถาม Omise ตรงด้วย charge id ถ้า Omise บอกว่า `paid` และ `successful` ก็เรียก `completeCharge` ตัวเดียวกับ webhook โดยใช้ event id เป็น `reconcile:` ต่อด้วย charge id ทั้งสองทางจึงใช้ logic และ idempotency ชุดเดียวกัน ไม่ต้องดูแลโค้ดสองชุด
+
+## ส่ง alert ไป OBS ผ่าน Socket.IO
+
+comment ใน `lib/realtime.ts` อธิบายว่า Next.js บน Vercel เป็น serverless ถือ WebSocket connection ค้างไว้ไม่ได้ จึงแยก Socket.IO server ออกไปอีกตัว แล้วให้ Next.js ยิง HTTP แบบ server-to-server ไปหามัน
+
+```ts
+const body = JSON.stringify({
+  event: 'new_donation',
+  streamerId,
+  data: { ...payload, amount: payload.amountSatang / 100, streamerId,
+          timestamp: new Date().toISOString() },
+});
+const signature = crypto.createHmac('sha256', INTERNAL_SECRET).update(body).digest('hex');
+await fetch(`${SOCKET_SERVER_URL}/api/broadcast`, {
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json', 'x-internal-signature': signature },
+  body,
+});
+```
+
+หลักเดียวกับ webhook ของ Omise คือเซ็น body ด้วย HMAC-SHA256 ฝั่ง Socket.IO server (`server/websocket-server.ts`) ตรวจด้วย `timingSafeEqual` และปฏิเสธทุก request ถ้าไม่ได้ตั้ง `INTERNAL_SECRET` comment ในไฟล์บอกว่าเดิมเป็น fail-open ถ้าลืมตั้ง secret ใครก็ยิง alert ปลอมขึ้นจอสตรีมเมอร์ได้
+
+widget ที่เปิดเป็น Browser Source ใน OBS จะ emit `subscribe` พร้อม API key ของสตรีมเมอร์ server หาเจ้าของ key ใน MongoDB แล้วจับ socket เข้าห้องของสตรีมเมอร์คนนั้น broadcast จึงไปถึงเฉพาะห้องนั้น
+
+การแจ้ง OBS, อีเมลใบเสร็จ และการตรวจ AML ถูกเรียกแบบมี `.catch` หรือ try/catch แยก comment ระบุว่าถ้า Socket.IO server ล่มก็ต้องไม่ทำให้ webhook fail เพราะ alert ไม่เด้งยังแก้ทีหลังได้ แต่ถ้าบันทึกเงินผิดจะแก้ยากกว่ามาก
+
+## สรุป
+
+- เก็บเงินเป็น integer สตางค์ แปลงเป็นบาทตอนส่งออกเท่านั้น
+- เชื่อเฉพาะ webhook ที่ตรวจ HMAC แล้ว ไม่มี secret ให้ปฏิเสธทุก request
+- กันซ้ำหลายชั้น โดยมี unique index เป็นด่านสุดท้าย
+- side effect ที่ไม่ใช่เรื่องเงิน ถ้าพังต้องไม่ทำให้การบันทึกเงินพังตามไปด้วย
+
+โค้ดเป็น repo ส่วนตัว — ขอดูได้ตอนสัมภาษณ์

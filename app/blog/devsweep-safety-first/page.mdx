@@ -1,0 +1,126 @@
+import { postMetadata, postSchema } from "@/lib/seo";
+import JsonLd from "@/components/JsonLd";
+
+export const metadata = postMetadata("devsweep-safety-first");
+
+<JsonLd data={postSchema("devsweep-safety-first")} />
+
+# DevSweep ตัดสินยังไงว่าโฟลเดอร์ไหนลบได้
+
+*ต.ค. 2026 · Rust*
+
+
+DevSweep เป็นเครื่องมือ Rust บน Windows ที่สแกนหาขยะจากการพัฒนาซอฟต์แวร์ เช่น `node_modules`, `target`, `.venv` แล้วให้เลือกล้างได้ ตอนเขียน brief ของโปรเจกต์ผมตั้งหลักไว้สองข้อเรียงตามความสำคัญ คือ "ปลอดภัยก่อนเสมอ" แล้วค่อย "เร็วและเบา" ถ้าสองข้อขัดกัน ความปลอดภัยชนะ
+
+โพสต์นี้เล่าว่าโค้ดใน `crates/devsweep-core` ตัดสินยังไงว่าโฟลเดอร์หนึ่ง "ลบได้" และทำไมต่อให้ GUI มีบั๊ก ก็ยังลบของที่ไม่ผ่านการตรวจไม่ได้
+
+## สามระดับ: Safe, Skipped, Review
+
+ทุกโฟลเดอร์ที่สแกนเจอจะตกอยู่ในหนึ่งในสามกลุ่ม
+
+- **Safe** สร้างคืนได้และผ่านการตรวจทุกข้อ ย้ายเข้า quarantine ได้หลังผู้ใช้ยืนยัน
+- **Skipped** ชื่อดูเหมือนขยะ แต่ตกการตรวจอย่างน้อยหนึ่งข้อ แสดงเหตุผลให้ดู แต่เลือกลบไม่ได้
+- **Review** ไฟล์ใหญ่ (ค่าเริ่มต้น 1 GB ขึ้นไป) ที่ไม่ได้แตะมา 180 วัน ในโฟลเดอร์ Downloads แสดงให้ดูเท่านั้น ไม่มีโค้ดใน core ที่ลบมันได้
+
+เหตุผลของ Skipped เป็น enum ไม่ใช่ข้อความอิสระ (`SkipReason` มี `Link`, `NoMarker`, `CleanIgnore`, `OneDrive`, `InstalledProgram`, `RecentlyModified`, `GitDirty`, `GitFailed`) ตอน serialize เป็น JSON จะออกมาเป็น `{"code": "recently_modified", "days": 0}` ทำให้ CLI และ GUI แปลเป็นไทยหรืออังกฤษเองได้ core ไม่ต้องรู้ภาษา
+
+## ด่านแรก: ชื่อโฟลเดอร์ต้องมีไฟล์คู่
+
+ชื่ออย่าง `build` หรือ `dist` อาจเป็นโฟลเดอร์ที่ผู้ใช้ตั้งเองก็ได้ ผมเลยเก็บกฎทั้งหมดไว้ในตาราง `RULES` ไฟล์เดียว (`rules.rs`) แต่ละกฎบอกชื่อโฟลเดอร์ ไฟล์ marker ที่ต้องอยู่ข้างๆ และเงื่อนไขเสริม ตอนเดินไดเรกทอรีจะเลือกกฎแบบนี้
+
+```rust
+fn pick_rule(name: &str, dir: &Path, siblings: &[String]) -> Option<&'static Rule> {
+    rules::rules_for_name(name).find(|r| {
+        rules::marker_present(r.markers, siblings)
+            && (!r.needs_gitignore
+                || fs::read_to_string(dir.join(".gitignore"))
+                    .is_ok_and(|g| rules::gitignore_lists(&g, name)))
+            && r.inner_marker
+                .is_none_or(|m| dir.join(name).join(m).is_file())
+    })
+}
+```
+
+- `node_modules` ต้องมี `package.json` อยู่ข้างๆ, `target` ต้องมี `Cargo.toml`
+- ชื่อ generic อย่าง `dist`, `build`, `out` ของ Node.js ต้องมี `package.json` **และ** ต้องถูกระบุใน `.gitignore` ของโปรเจกต์ด้วย
+- `.venv` ต้องมีไฟล์ Python project ข้างๆ และต้องมี `pyvenv.cfg` อยู่ข้างใน
+
+หาไฟล์คู่ไม่เจอ กฎจะเป็น `None` แล้วตอนจัดระดับจะได้ `NoMarker` ซึ่งเป็น Skipped เสมอ
+
+scanner ไม่ตาม link (`follow_links(false)`) ตัดกิ่งทันทีที่เจอโฟลเดอร์ขยะ และมี deny list ที่ไม่เดินเข้าไปเลย เช่น `Windows`, `Program Files`, `AppData` และ `.git`
+
+## ด่านต่อมา: ตรวจทีละข้อตามลำดับ
+
+ฟังก์ชัน `classify` ใน `classify.rs` เป็นที่เดียวที่ตัดสินระดับ ลำดับการตรวจคือ
+
+```rust
+if c.is_link {
+    return skip(SkipReason::Link, None);
+}
+let Some(rule) = c.rule else {
+    return skip(SkipReason::NoMarker, None);
+};
+if c.siblings.iter().any(|s| s == ".cleanignore") {
+    return skip(SkipReason::CleanIgnore, None);
+}
+if in_onedrive(&c.path) {
+    return skip(SkipReason::OneDrive, None);
+}
+if let Some(dir) = installed_app_dir(&c.project_root) {
+    return skip(SkipReason::InstalledProgram { dir }, None);
+}
+// ต่อด้วย recent-modification แล้วค่อย git
+```
+
+รายละเอียดแต่ละข้อ
+
+- **symlink / junction** ตรวจจาก attribute reparse point ถ้าอ่าน metadata ไม่ได้ ให้ถือว่าเป็น link ไว้ก่อน (fail closed)
+- **`.cleanignore`** วางไฟล์นี้ที่ root ของโปรเจกต์ แล้ว DevSweep จะไม่แตะโปรเจกต์นั้นเลย
+- **OneDrive** comment ในโค้ดอธิบายว่าการย้ายออกจาก OneDrive คือการลบบนคลาวด์ และตอน restore ต้องอัปโหลดใหม่ทั้งหมด
+- **โปรแกรมที่ติดตั้งแล้ว** Adobe หรือแอป Electron มี `package.json` มาด้วย จึงดูเหมือนโปรเจกต์ โค้ดเลยไล่ขึ้นจาก project root ถ้าเจอโฟลเดอร์ที่มี `.exe`, `.dll` หรือ `.msi` อยู่ตรงๆ จะ Skipped กฎข้อนี้กับข้อ OneDrive ถูกเพิ่มใน commit แยกหลังระบบสามระดับเสร็จแล้ว
+- **แก้ไขล่าสุด** ถ้ามีไฟล์ในโปรเจกต์ (ไม่นับโฟลเดอร์ขยะและ `.git`) ถูกแก้ภายใน `recent_days` (ค่าเริ่มต้น 30 วัน) แปลว่ายังทำงานอยู่ ให้ข้าม
+- **git** ไว้ท้ายสุดเพราะการ spawn process แพง รัน `git status --porcelain` โดยตั้ง `GIT_OPTIONAL_LOCKS=0` และ timeout 10 วินาที มี output แปลว่ามีงานค้าง ส่วน git รันไม่ได้หรือหมดเวลาก็ข้ามเหมือนกัน (`GitFailed`)
+
+ถ้า git ฟ้อง "dubious ownership" README บอกว่าผมตั้งใจไม่ bypass เพราะ config ของ repo สั่งรันคำสั่งได้ ผู้ใช้ต้องตัดสินใจเองว่าจะเชื่อ repo นั้นไหม
+
+ผ่านทุกข้อแล้วยังอาจมี warning ที่ไม่บล็อก เช่น ไม่มี lock file หรือเป็นแพ็กเกจใน monorepo
+
+## Quarantine: rename บนไดรฟ์เดียวกัน ไม่ใช่ลบ
+
+`clean --yes` ไม่ได้ลบอะไร มันแค่ `rename` โฟลเดอร์ไปไว้ที่ `<drive>\.devsweep-quarantine\<id>\payload\` บนไดรฟ์เดียวกัน เหตุผลตาม brief คือ rename บนไดรฟ์เดียวกันเปลี่ยนแค่ metadata ไม่ต้องคัดลอกข้อมูล ส่วน Recycle Bin มีขนาดจำกัด ของใหญ่เกินอาจถูกลบถาวรทันที
+
+ลำดับในโค้ดคือ เขียน `manifest.json` (path เดิม ขนาด คำสั่ง restore) โดยตั้ง `done: false` ก่อน แล้วค่อย rename สำเร็จค่อยเขียน manifest ซ้ำเป็น `done: true` ถ้า rename ล้มเหลว เช่น dev server ยังล็อกไฟล์อยู่ จะลบโฟลเดอร์ entry ที่เพิ่งสร้างแล้วรายงาน error โดยไม่ fallback ไปคัดลอก
+
+`restore` จะปฏิเสธถ้า path เดิมมีอะไรอยู่แล้ว ส่วนการลบถาวรมีที่เดียวคือ `purge --older-than N` ลบเฉพาะ entry ที่เก่ากว่า N วัน และปฏิเสธ path ที่ไม่ได้อยู่ใต้โฟลเดอร์ `.devsweep-quarantine` ถ้าอยากใช้ Recycle Bin ก็มี flag `--trash` แต่ไม่ใช่ค่าเริ่มต้น
+
+## ทำไม GUI ส่งมาได้แค่ path
+
+จุดที่ผมชอบที่สุดของการออกแบบนี้คือใช้ type system กันพลาด `SafeItem` มี field `candidate` ที่เป็น private และสร้างได้จาก `classify` เท่านั้น ส่วน `quarantine::clean` รับ `&[SafeItem]` แปลว่าใน core ไม่มีทางส่ง Skipped หรือ Review เข้าไปย้ายได้เลย
+
+GUI เป็น Tauri 2 + React ฝั่ง Rust เก็บผลสแกนล่าสุดไว้ใน state เอง frontend ส่งมาได้แค่รายการ path
+
+```rust
+#[tauri::command]
+fn clean(state: State<'_, LastScan>, paths: Vec<PathBuf>)
+    -> Result<quarantine::CleanResult, String> {
+    let wanted: HashSet<PathBuf> = paths.into_iter().collect();
+    let safe: Vec<SafeItem> = state.0.lock().map_err(|e| e.to_string())?
+        .iter()
+        .filter_map(|i| match i {
+            Item::Safe(s) if wanted.contains(s.path()) => Some(s.clone()),
+            _ => None,
+        })
+        .collect();
+    let res = quarantine::clean(&safe, &quarantine::CleanOptions::default());
+    // ตัดรายการที่ย้ายแล้วออกจาก state กันกดซ้ำ
+    Ok(res)
+}
+```
+
+path ที่ไม่ได้เป็น Safe ในการสแกนล่าสุดจะถูกทิ้งเงียบๆ ต่อให้ webview มีบั๊ก ก็เปลี่ยน Skipped ให้เป็น Safe ไม่ได้ คำสั่ง `open_in_explorer` ก็ใช้หลักเดียวกัน คือรับเฉพาะ path ที่การสแกนล่าสุดแสดงไว้
+
+## สรุป
+
+จุดไหนไม่แน่ใจให้ข้ามไว้ก่อน ไม่ว่าจะเป็น git ที่รันไม่ได้ metadata ที่อ่านไม่ได้ หรือโฟลเดอร์ที่ไม่มีไฟล์คู่ แล้วให้ type system บังคับว่าการย้ายไฟล์ต้องผ่าน `classify` ก่อนเสมอ ส่วนการลบจริงมีอยู่คำสั่งเดียว และทำได้เฉพาะของใน quarantine
+
+โค้ดจริง: https://github.com/Devpatipan/DevSweep
