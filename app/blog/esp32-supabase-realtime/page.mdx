@@ -97,7 +97,7 @@ firmware ยังรับมือกรณีที่ key ใช้ไม่
 
 แอปใช้ anon key คุยกับฐานข้อมูลตรงๆ ความปลอดภัยทั้งหมดจึงอยู่ที่ RLS ใน `rls_policies.sql` หัวใจคือฟังก์ชันเดียว
 
-```sql
+```sql title="rls_policies.sql"
 create or replace function public.is_caregiver_of(pid uuid)
 returns boolean language sql security definer stable
 set search_path = public

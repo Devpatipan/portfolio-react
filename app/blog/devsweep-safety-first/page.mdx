@@ -53,7 +53,7 @@ scanner ไม่ตาม link (`follow_links(false)`) ตัดกิ่งท
 
 ฟังก์ชัน `classify` ใน `classify.rs` เป็นที่เดียวที่ตัดสินระดับ ลำดับการตรวจคือ
 
-```rust
+```rust title="classify.rs"
 if c.is_link {
     return skip(SkipReason::Link, None);
 }

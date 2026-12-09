@@ -26,6 +26,8 @@
     "@types/react-dom": "^19.3.0",
     "eslint": "^9.39.5",
     "eslint-config-next": "^16.4.6",
+    "rehype-pretty-code": "^0.14.6",
+    "shiki": "^4.6.1",
     "tailwindcss": "^4.3.5",
     "typescript": "^6.0.3"
   }

@@ -9,7 +9,7 @@ const thai = Noto_Sans_Thai({ subsets: ["thai", "latin"], weight: ["400", "500",
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
 const fira = Fira_Code({ subsets: ["latin"], variable: "--font-fira" });
 
-const description = "ปฏิภาณ เรืองยงค์ — Frontend / Mobile / Full-Stack Developer · Next.js, React, Kotlin, Rust · ผลงานจริงทั้งงานบริษัท แอปบน Google Play และ open source";
+const description = "ปฏิภาณ เรืองยงค์ — Frontend / Mobile / Full-Stack Developer · Next.js, React, Kotlin, Rust · ผลงานจริงทั้งงานบริษัท แอปบน Google Play และ open source · เปิดรับงานฟรีแลนซ์";
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://devpatipan.github.io/portfolio-react/"),

@@ -13,4 +13,8 @@ const config: NextConfig = {
   env: { NEXT_PUBLIC_BASE_PATH: basePath },
 };
 
-export default createMDX()(config);
+// code blocks are highlighted at build time (Shiki), so posts ship no highlighter JS.
+// Plugins are passed by name: Turbopack needs serialisable options.
+export default createMDX({
+  options: { rehypePlugins: [["rehype-pretty-code", { theme: "github-dark-dimmed", keepBackground: false }]] },
+})(config);
