@@ -20,6 +20,14 @@ export default function Navbar() {
     return () => window.removeEventListener('scroll', onScroll);
   }, []);
 
+  // Escape closes the mobile menu, like any other popup
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [open]);
+
   // Transparent over the hero; solid dark once scrolled, on subpages, or with the mobile menu open.
   const solid = scrolled || !home || open;
 
@@ -27,12 +35,12 @@ export default function Navbar() {
     <nav className={`fixed top-0 inset-x-0 z-50 transition-colors duration-150 ${solid ? 'bg-page/85 backdrop-blur-md border-b border-fg/8' : 'bg-transparent'}`}>
       <div className="max-w-[1100px] mx-auto px-6 h-16 flex items-center justify-between">
         <Link href="/" className="text-base font-semibold text-fg">Patipan.dev</Link>
-        <div className={`${open ? 'flex' : 'hidden'} md:flex flex-col md:flex-row absolute md:static top-16 left-0 right-0 bg-page md:bg-transparent p-6 md:p-0 gap-6 md:gap-8 border-b border-fg/8 md:border-0`}>
+        <div id="site-menu" className={`${open ? 'flex' : 'hidden'} md:flex flex-col md:flex-row absolute md:static top-16 left-0 right-0 bg-page md:bg-transparent px-6 py-3 md:p-0 md:gap-8 border-b border-fg/8 md:border-0`}>
           {links.map(([id, label]) => (
-            <Link key={id} href={`/#${id}`} onClick={() => setOpen(false)} className={`text-sm transition-colors duration-150 text-fg-2 hover:text-fg`}>{label}</Link>
+            <Link key={id} href={`/#${id}`} onClick={() => setOpen(false)} className="py-3 md:py-0 text-base md:text-sm transition-colors duration-150 text-fg-2 hover:text-fg">{label}</Link>
           ))}
         </div>
-        <button onClick={() => setOpen(!open)} aria-label="เปิดเมนู" aria-expanded={open} className={`md:hidden text-2xl bg-transparent border-none text-fg`}>&#9776;</button>
+        <button onClick={() => setOpen(!open)} aria-label={open ? 'ปิดเมนู' : 'เปิดเมนู'} aria-expanded={open} aria-controls="site-menu" className="md:hidden -mr-2 w-11 h-11 flex items-center justify-center rounded-lg text-2xl text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-mint">{open ? '×' : '☰'}</button>
       </div>
     </nav>
   );

@@ -47,9 +47,9 @@ export default function Projects({ projects, miniProjects }: { projects: Project
     <>
       {/* the current job gets the full width */}
       <FadeIn>
-        <Link href={`/projects/${lead.slug}/`} className={`${cardCls} md:grid md:grid-cols-[1.5fr_1fr] md:items-center gap-8`}>
+        <Link href={`/projects/${lead.slug}/`} className={`${cardCls} lg:grid lg:grid-cols-[1.5fr_1fr] lg:items-center gap-8`}>
           <Window label={`~/projects/${lead.slug}`}><div className="aspect-[16/10]"><Visual p={lead} /></div></Window>
-          <div className="px-3 pt-5 pb-3 md:p-0 md:pr-6">
+          <div className="px-3 pt-5 pb-3 lg:p-0 lg:pr-6">
             <Meta p={lead} />
             <h3 className="mt-3 text-3xl font-medium text-fg">{lead.title}</h3>
             <p className="mt-1 text-fg-2">{lead.subtitle}</p>

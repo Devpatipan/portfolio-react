@@ -28,7 +28,8 @@ body { margin: 0; }
 @keyframes print { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0 0 0 0); } }
 
 /* Blog post body (MDX) */
-.prose { color: var(--color-fg-2); line-height: 1.85; }
+/* break-word: long URLs and inline code wrap instead of pushing a 320px screen sideways */
+.prose { color: var(--color-fg-2); line-height: 1.85; overflow-wrap: break-word; }
 .prose h1 { font-size: 2rem; font-weight: 500; color: var(--color-fg); line-height: 1.3; margin: 0 0 .5rem; }
 .prose h2 { font-size: 1.5rem; font-weight: 500; color: var(--color-fg); margin: 2.5rem 0 1rem; }
 .prose h3 { font-size: 1.25rem; font-weight: 500; color: var(--color-fg); margin: 2rem 0 .75rem; }

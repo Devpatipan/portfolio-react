@@ -41,7 +41,7 @@ export default function SkillsGrep({ skills, projects, miniProjects }: { skills:
   const hits = found[picked] ?? [];
 
   return (
-    <div className="grid md:grid-cols-[1fr_minmax(0,480px)] gap-8 md:gap-12 items-start">
+    <div className="grid lg:grid-cols-[1fr_minmax(0,480px)] gap-8 lg:gap-12 items-start">
       <div className="space-y-8">
         {skills.map(s => (
           <div key={s.cat}>
@@ -68,7 +68,7 @@ export default function SkillsGrep({ skills, projects, miniProjects }: { skills:
       </div>
 
       {/* on phones the terminal sits above the skills and stays pinned under the navbar, so every tap shows its result */}
-      <div className="order-first md:order-none sticky top-20 md:top-24 z-10 rounded-2xl border border-fg/8 bg-card overflow-hidden">
+      <div className="order-first lg:order-none sticky top-20 lg:top-24 z-10 rounded-2xl border border-fg/8 bg-card overflow-hidden">
         <div className="flex items-center gap-2 h-10 px-4 border-b border-fg/8">
           <span className="w-2.5 h-2.5 rounded-full bg-fg/15" />
           <span className="w-2.5 h-2.5 rounded-full bg-fg/15" />
@@ -76,7 +76,7 @@ export default function SkillsGrep({ skills, projects, miniProjects }: { skills:
           <span className="ml-auto font-mono text-xs text-fg-3">patipan@dev: ~/skills</span>
         </div>
         {/* keyed on the skill so the command types out and the results print again on every pick */}
-        <div key={picked} className="p-4 md:p-5 font-mono text-sm leading-6 min-h-60 md:min-h-80" aria-live="polite">
+        <div key={picked} className="p-4 lg:p-5 font-mono text-sm leading-6 min-h-60 lg:min-h-80" aria-live="polite">
           <p className="w-fit animate-[type_0.35s_steps(24)_both]">
             <span className="text-fg-3">$</span> <span className="text-fg-2">grep -rl</span> <span className="text-mint">&quot;{picked}&quot;</span> <span className="text-fg-2">~/projects</span>
           </p>
