@@ -24,7 +24,7 @@ export default function PostFooter() {
               <span className="block font-medium text-fg">{project.title}</span>
               <span className="block text-sm text-fg-2 line-clamp-1">{project.subtitle}</span>
             </span>
-            <span className="shrink-0 text-sm text-mint">ดูผลงาน →</span>
+            <span className="shrink-0 text-sm text-mint"><span className="hidden sm:inline">ดูผลงาน </span>→</span>
           </Link>
         </div>
       )}
