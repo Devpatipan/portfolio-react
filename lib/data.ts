@@ -8,6 +8,7 @@ export type Project = {
   desc: string;
   highlights: string[];
   tags: string[];
+  stack?: string[]; // more tech from the repo: not shown, only feeds the skill counts in SkillsGrep
   cover?: string; // card + OG image, path under /public
   logo?: string;
   images?: { src: string; alt: string }[];
@@ -17,7 +18,7 @@ export type Project = {
   phone?: boolean; // cover is a portrait phone screenshot -> show in a phone frame
 };
 
-export type MiniProject = { title: string; desc: string; tags: string[]; link?: string };
+export type MiniProject = { title: string; desc: string; tags: string[]; stack?: string[]; link?: string };
 
 const gh = "https://github.com/Devpatipan";
 
@@ -62,6 +63,7 @@ export const projects: Project[] = [
       "ชุดทดสอบ Jest 20 ไฟล์ ประมาณ 170 test cases",
     ],
     tags: ["Next.js 16", "TypeScript", "MongoDB", "Socket.IO", "Omise", "Jest", "Docker"],
+    stack: ["NextAuth", "Zod", "Recharts", "Sentry", "Nodemailer", "Firebase", "Node.js"],
     cover: "/projects/devdonate/home.png",
     logo: "/projects/devdonate/logo.png",
     images: [
@@ -90,6 +92,7 @@ export const projects: Project[] = [
       "CI บน Windows และ benchmark ด้วย criterion",
     ],
     tags: ["Rust", "Tauri 2", "React 19", "TypeScript", "rayon"],
+    stack: ["Vite", "GitHub Actions", "clap"],
     cover: "/projects/devsweep/safe.png",
     images: [
       { src: "/projects/devsweep/safe.png", alt: "แท็บ Safe แสดงพื้นที่ที่คืนได้แยกตามภาษา" },
@@ -113,6 +116,7 @@ export const projects: Project[] = [
       "แยกข้อมูลผู้ดูแลแต่ละคนด้วย Row Level Security, รองรับ PDPA และลบบัญชี",
     ],
     tags: ["Expo", "React Native", "Supabase", "MicroPython", "ESP32"],
+    stack: ["TanStack Query", "Expo Router", "PostgreSQL"],
     cover: "/projects/caremate/home.jpg",
     phone: true,
     images: [
@@ -137,6 +141,7 @@ export const projects: Project[] = [
       "ตัวติดตั้งปุ่มเดียว + launcher (PowerShell/WPF)",
     ],
     tags: ["Python", "faster-whisper", "Demucs", "ffmpeg", "PowerShell"],
+    stack: ["PyThaiNLP"],
     cover: "/projects/dev-cut/main.png",
     images: [{ src: "/projects/dev-cut/main.png", alt: "หน้าหลัก Dev-Cut" }],
     note: "ซอฟต์แวร์เชิงพาณิชย์ repo ส่วนตัว",
@@ -161,41 +166,52 @@ export const projects: Project[] = [
 ];
 
 export const miniProjects: MiniProject[] = [
-  { title: "Donate Alert", desc: "แอปเดสก์ท็อปแจ้งเตือนโดเนทบน OBS รับ event จาก TikTok Live อัปเดตตัวเองอัตโนมัติ", tags: ["Electron", "Next.js", "SQLite"] },
-  { title: "ClaudeGauge", desc: "วิดเจ็ตเล็กบน Windows แสดงการใช้ token ของ Claude Code แบบ always-on-top", tags: ["Rust"], link: `${gh}/ClaudeGauge` },
+  { title: "Donate Alert", desc: "แอปเดสก์ท็อปแจ้งเตือนโดเนทบน OBS รับ event จาก TikTok Live อัปเดตตัวเองอัตโนมัติ", tags: ["Electron", "Next.js", "SQLite"], stack: ["Express", "Socket.IO", "MongoDB", "Recharts", "Zod", "Puppeteer"] },
+  { title: "ClaudeGauge", desc: "วิดเจ็ตเล็กบน Windows แสดงการใช้ token ของ Claude Code แบบ always-on-top", tags: ["Rust"], stack: ["Tauri", "TypeScript", "Vite", "GitHub Actions"], link: `${gh}/ClaudeGauge` },
   { title: "Web Security Audit", desc: "Claude Skill เช็กลิสต์ความปลอดภัยเว็บ 50 ข้อ อิง OWASP Top 10 รวมหมวดการชำระเงิน", tags: ["Security", "OWASP"], link: `${gh}/web-security-audit` },
-  { title: "AgentOffice ไทย", desc: "ดัดแปลง agent-office (MIT) เป็นภาษาไทย ต่อ LM Studio แทน Ollama — ★59 บน GitHub", tags: ["TypeScript", "LLM"], link: `${gh}/Agent-office-thai` },
+  { title: "AgentOffice ไทย", desc: "ดัดแปลง agent-office (MIT) เป็นภาษาไทย ต่อ LM Studio แทน Ollama — ★59 บน GitHub", tags: ["TypeScript", "LLM"], stack: ["Node.js", "Express", "SQLite", "Jest", "Docker"], link: `${gh}/Agent-office-thai` },
   { title: "ระบบจัดการหอพัก มรภ.สุรินทร์", desc: "จอง-อนุมัติ-จัดห้อง-ค่าใช้จ่าย-แจ้งซ่อม-รายงาน สิทธิ์ 3 ระดับ", tags: ["PHP", "MySQL"], link: `${gh}/hostel-srru` },
-  { title: "Smart Farm IoT", desc: "ระบบฟาร์มอัจฉริยะพร้อม dashboard ติดตามค่าเซนเซอร์แบบ real-time", tags: ["IoT", "JavaScript"] },
+  { title: "Smart Farm IoT", desc: "ระบบฟาร์มอัจฉริยะพร้อม dashboard ติดตามค่าเซนเซอร์แบบ real-time", tags: ["Next.js", "Laravel", "MQTT"], stack: ["PHP", "Zustand", "Chart.js", "Leaflet", "JWT", "Docker"] },
+  // private repos: no link
+  { title: "LibAI ระบบสืบค้นห้องสมุด มรภ.สุรินทร์", desc: "OPAC ใหม่ครอบฐานข้อมูลห้องสมุดเดิมแบบอ่านอย่างเดียว ค้นหาภาษาไทยด้วย Meilisearch เช็กสถานะยืม-คืนสดจาก SQL Server", tags: ["Next.js", "Meilisearch", "SQL Server"], stack: ["TypeScript", "Docker"] },
+  { title: "EchoSub", desc: "ทำซับสองภาษาแบบคาราโอเกะจากวิดีโอในเครื่อง ถอดเสียงและแปลในเบราว์เซอร์ทั้งหมด วิดีโอไม่ออกจากเครื่อง", tags: ["Transformers.js", "Next.js", "Web Workers"], stack: ["TypeScript", "Tailwind CSS"] },
+  { title: "POSMax Pro", desc: "โปรแกรมขายหน้าร้านบน Windows: ขาย สินค้า สมาชิก รับสต็อกด้วยมือถือ รายงาน และสำรองข้อมูล", tags: ["Electron", "SQLite", "Jest"], stack: ["GitHub Actions", "CodeQL"] },
+  { title: "Himmapan Walk", desc: "ตัวละคร third-person เดินและวิ่งในฉาก 3D พร้อม crossfade animation และกล้องตามหลัง", tags: ["Three.js", "React Three Fiber", "Vite"], stack: ["React", "TypeScript"] },
 ];
 
 export const skills = [
-  { cat: "Frontend", icon: "code" as const, items: ["React", "Next.js", "TypeScript", "Tailwind CSS", "Radix UI", "Motion"] },
+  { cat: "Frontend", icon: "code" as const, items: ["React", "Next.js", "TypeScript", "Tailwind CSS", "Vite", "Zustand", "TanStack Query", "Radix UI", "Motion", "Chart.js / Recharts", "Three.js / R3F"] },
   { cat: "Mobile", icon: "phone" as const, items: ["Kotlin", "Jetpack Compose", "Expo / React Native", "Google Play Billing", "Firebase FCM"] },
-  { cat: "Backend", icon: "server" as const, items: ["Node.js", "Supabase", "PostgreSQL", "MongoDB", "Socket.IO", "REST API", "PHP"] },
-  { cat: "Desktop & Tools", icon: "wrench" as const, items: ["Rust", "Tauri", "Electron", "Python", "Git / GitHub Actions", "Docker", "Jest"] },
+  { cat: "Backend", icon: "server" as const, items: ["Node.js", "Express", "Laravel", "PHP", "Supabase", "PostgreSQL", "MySQL", "MongoDB", "SQLite", "SQL Server", "Meilisearch", "Socket.IO", "MQTT", "REST API", "NextAuth / JWT"] },
+  { cat: "Desktop & Tools", icon: "wrench" as const, items: ["Rust", "Tauri", "Electron", "Python", "Transformers.js", "Git / GitHub Actions", "Docker", "Jest"] },
 ];
 
-export const timeline = [
-  { year: "พ.ย. 2026 – ปัจจุบัน", title: "Frontend Developer", company: "C1 Cloud Station", items: ["พัฒนาเว็บและพื้นที่สมาชิกด้วย Next.js 16 (150+ commits)", "ธีมเทศกาล อีเวนต์ minigame และระบบเติมเงิน"] },
-  { year: "2026", title: "Android Developer (Freelance)", company: "DEAL Thailand App", items: ["แก้ระบบ Google Play Billing ให้ชำระเงินและปลดล็อกฟีเจอร์ได้", "ทดสอบ Backend API ทั้งระบบบน Render"] },
+// newest first; the first entry is the current job. `slug` links to its project page.
+export const timeline: { year: string; title: string; company: string; slug?: string; items: string[]; images?: string[] }[] = [
+  { year: "พ.ย. 2026 – ปัจจุบัน", title: "Frontend Developer", company: "C1 Cloud Station", slug: "c1-cloud", items: ["พัฒนาเว็บและพื้นที่สมาชิกด้วย Next.js 16 (150+ commits)", "ระบบเติมเงิน คิวรอเครื่อง และตัวนับเครื่องว่างแบบสด", "ธีมเทศกาล อีเวนต์ minigame และคูปอง เปิด-ปิดตามวันอัตโนมัติ", "รองรับ reduced motion และ screen reader"] },
+  { year: "2026", title: "Android Developer (Freelance)", company: "DEAL Thailand App", slug: "deal-thailand", items: ["แก้ระบบ Google Play Billing ให้ชำระเงินและปลดล็อกฟีเจอร์ได้", "ทดสอบ Backend API ทั้งระบบบน Render"] },
   { year: "มี.ค. 2026", title: "Teaching Assistant (TA)", company: "IT รักษ์ป่า — THNIC Academy", items: ["ช่วยสอน IoT และเขียนโปรแกรมให้นักเรียน ม.4-5 จ.ตาก", "สอน Coding ประยุกต์กับการอนุรักษ์ป่า 5 วัน"], images: ["/itforest-5.webp", "/itforest-2.webp", "/itforest-4.webp"] },
-  { year: "2025 – 2026", title: "Full-Stack Developer (งานวิจัย)", company: "DevDonate", items: ["ระบบบริจาค Full-Stack ด้วย Next.js + MongoDB", "Payment Gateway (Omise) + แจ้งเตือน real-time"] },
-  { year: "2023 – ปัจจุบัน", title: "นักศึกษาวิทยาการคอมพิวเตอร์", company: "มหาวิทยาลัยราชภัฏสุรินทร์ (SRRU)", items: ["สาขาวิทยาการคอมพิวเตอร์"] },
+  { year: "2025 – 2026", title: "Full-Stack Developer (งานวิจัย)", company: "DevDonate", slug: "devdonate", items: ["ระบบบริจาค Full-Stack ด้วย Next.js + MongoDB", "Payment Gateway (Omise) + แจ้งเตือน real-time"] },
 ];
+
+export const education = { year: "2023 – ปัจจุบัน", field: "สาขาวิทยาการคอมพิวเตอร์", school: "มหาวิทยาลัยราชภัฏสุรินทร์ (SRRU)" };
+
+// rounded down to a multiple of 5, so the "+" stays true as skills change
+const techCount = Math.floor(skills.reduce((n, s) => n + s.items.length, 0) / 5) * 5;
 
 export const stats = [
   { value: 6, suffix: "", label: "ผลงานหลัก" },
   { value: 150, suffix: "+", label: "commits งานบริษัท" },
   { value: 170, suffix: "+", label: "test cases (DevDonate)" },
-  { value: 20, suffix: "+", label: "เทคโนโลยี" },
+  { value: techCount, suffix: "+", label: "เทคโนโลยี" },
 ];
 
 // Filled from app/blog/<slug>/page.mdx — keep title/desc in sync with each post's metadata.
-export const posts: { slug: string; title: string; desc: string; tag: string; date: string }[] = [
-  { slug: "devsweep-safety-first", title: "DevSweep ตัดสินยังไงว่าโฟลเดอร์ไหนลบได้", desc: "เบื้องหลังการแบ่ง Safe / Skipped / Review ของ DevSweep เครื่องมือ Rust บน Windows ที่ล้าง node_modules, target, .venv โดยไม่แตะงานของผู้ใช้", tag: "Rust", date: "ต.ค. 2026" },
-  { slug: "omise-webhook-idempotency", title: "รับเงินผ่าน Omise ให้ไม่นับซ้ำ: สตางค์, HMAC และ idempotency", desc: "เส้นทางของเงินบริจาคหนึ่งรายการใน DevDonate ตั้งแต่ตัดบัตรผ่าน Omise ตรวจลายเซ็น webhook กันการบันทึกซ้ำ จนถึงเด้ง alert บน OBS ผ่าน Socket.IO", tag: "Full-Stack", date: "ก.ย. 2026" },
-  { slug: "esp32-supabase-realtime", title: "กล่องยา ESP32 คุยกับแอป Expo ผ่าน Supabase", desc: "เบื้องหลัง CareMate: กล่องเตือนยา KidBright32 ที่เขียนด้วย MicroPython คุยกับแอปผู้ดูแลผ่าน Edge Functions, Realtime, pg_cron และ RLS ของ Supabase", tag: "IoT", date: "ก.ย. 2026" },
+// newest first; `project` is the project slug the post goes behind the scenes of
+export const posts: { slug: string; title: string; desc: string; tag: string; date: string; project?: string }[] = [
+  { slug: "devsweep-safety-first", title: "DevSweep ตัดสินยังไงว่าโฟลเดอร์ไหนลบได้", desc: "เบื้องหลังการแบ่ง Safe / Skipped / Review ของ DevSweep เครื่องมือ Rust บน Windows ที่ล้าง node_modules, target, .venv โดยไม่แตะงานของผู้ใช้", tag: "Rust", date: "ต.ค. 2026", project: "devsweep" },
+  { slug: "omise-webhook-idempotency", title: "รับเงินผ่าน Omise ให้ไม่นับซ้ำ: สตางค์, HMAC และ idempotency", desc: "เส้นทางของเงินบริจาคหนึ่งรายการใน DevDonate ตั้งแต่ตัดบัตรผ่าน Omise ตรวจลายเซ็น webhook กันการบันทึกซ้ำ จนถึงเด้ง alert บน OBS ผ่าน Socket.IO", tag: "Full-Stack", date: "ก.ย. 2026", project: "devdonate" },
+  { slug: "esp32-supabase-realtime", title: "กล่องยา ESP32 คุยกับแอป Expo ผ่าน Supabase", desc: "เบื้องหลัง CareMate: กล่องเตือนยา KidBright32 ที่เขียนด้วย MicroPython คุยกับแอปผู้ดูแลผ่าน Edge Functions, Realtime, pg_cron และ RLS ของ Supabase", tag: "IoT", date: "ก.ย. 2026", project: "caremate" },
 ];
 
 export const contact = {

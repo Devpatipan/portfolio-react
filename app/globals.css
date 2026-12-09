@@ -23,6 +23,8 @@ body { margin: 0; }
 @keyframes heart-ring { from { transform: scale(0.6); opacity: 0.6; } to { transform: scale(2.2); opacity: 0; } }
 @keyframes blink { 50% { opacity: 0; } }
 /* the portrait "prints" top to bottom in line-sized steps, like cat writing it out */
+/* types a single line left to right */
+@keyframes type { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
 @keyframes print { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0 0 0 0); } }
 
 /* Blog post body (MDX) */
@@ -39,6 +41,15 @@ body { margin: 0; }
 .prose em { font-style: normal; color: var(--color-fg-3); }
 .prose :not(pre) > code { background: var(--color-raised); color: var(--color-fg); padding: .125rem .375rem; border-radius: .25rem; font-size: .9em; }
 .prose pre { background: var(--color-card); border: 1px solid rgb(238 240 245 / .08); color: var(--color-fg); padding: 1rem 1.25rem; border-radius: .75rem; overflow-x: auto; font-size: .875rem; line-height: 1.6; }
+
+/* code blocks: Shiki colours come in as inline styles (keepBackground: false), the frame is ours */
+.prose figure[data-rehype-pretty-code-figure] { position: relative; margin: 0 0 1.25rem; }
+.prose figure[data-rehype-pretty-code-figure] pre { margin: 0; }
+.prose [data-rehype-pretty-code-title] { font-family: var(--font-mono, ui-monospace, monospace); font-size: .75rem; color: var(--color-fg-3); background: var(--color-raised); border: 1px solid rgb(238 240 245 / .08); border-bottom: 0; border-radius: .75rem .75rem 0 0; padding: .5rem 1.25rem; }
+.prose [data-rehype-pretty-code-title] + pre { border-top-left-radius: 0; border-top-right-radius: 0; }
+/* no file name: show the language in the corner */
+.prose figure[data-rehype-pretty-code-figure]:not(:has([data-rehype-pretty-code-title])) pre[data-language]::before { content: attr(data-language); position: absolute; top: .5rem; right: .75rem; font-family: var(--font-mono, ui-monospace, monospace); font-size: .75rem; color: var(--color-fg-3); }
+.prose pre code { display: grid; background: none; padding: 0; }
 .prose blockquote { border-left: 2px solid var(--color-fg-3); padding-left: 1rem; color: var(--color-fg-2); }
 .prose table { width: 100%; border-collapse: collapse; font-size: .875rem; }
 .prose th, .prose td { border: 1px solid rgb(238 240 245 / .08); padding: .5rem .75rem; text-align: left; }

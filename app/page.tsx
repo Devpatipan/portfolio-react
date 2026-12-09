@@ -1,16 +1,17 @@
 import Link from "next/link";
 import CountUp from "@/components/CountUp";
 import FadeIn from "@/components/FadeIn";
-import ProfileCard from "@/components/ProfileCard";
 import Gallery from "@/components/Gallery";
-import ProjectsBento from "@/components/ProjectsBento";
+import Projects, { Window } from "@/components/Projects";
+import CopyEmail from "@/components/CopyEmail";
+import SkillsGrep from "@/components/SkillsGrep";
+import TerminalPrompt from "@/components/TerminalPrompt";
 import Icon from "@/components/Icon";
 import JsonLd from "@/components/JsonLd";
 import { asset } from "@/lib/asset";
 import { personSchema } from "@/lib/seo";
-import { projects, miniProjects, skills, timeline, stats, posts, contact } from "@/lib/data";
+import { projects, miniProjects, skills, timeline, education, stats, posts, contact } from "@/lib/data";
 
-const card = "rounded-2xl border border-fg/8 bg-card transition-colors duration-150 hover:border-fg/20";
 const btn = "inline-flex items-center gap-2 h-12 px-5 rounded-lg font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-mint focus-visible:ring-offset-2 focus-visible:ring-offset-page";
 const btnPrimary = `${btn} bg-mint text-deep hover:bg-mint/85`;
 const btnSecondary = `${btn} bg-raised text-fg border border-fg/8 hover:bg-fg/10`;
@@ -29,11 +30,11 @@ function Terminal() {
         <p><span className="text-fg-3">$</span> <span className="text-fg-2">cat me.txt</span></p>
         {/* lighten blend drops the image's darker navy into the card colour, so it has no visible edge */}
         <img src={asset("/portrait-glyph.webp")} alt="ภาพปฏิภาณวาดด้วยอักขระโค้ด" width={880} height={880} className="my-3 w-full h-auto mix-blend-lighten animate-[print_0.9s_steps(28)_0.3s_both]" />
-        {/* the next three lines print one by one once the portrait is out */}
+        {/* status prints once the portrait is out, then the prompt takes typed or clicked commands */}
         <div className="animate-[print_0.3s_steps(3)_1.2s_both]">
           <p><span className="text-fg-3">$</span> <span className="text-fg-2">cat status.txt</span></p>
-          <p className="text-fg"><span className="text-mint">✓</span> พร้อมฝึกงาน → งานประจำ</p>
-          <p><span className="text-fg-3">$</span> <span aria-hidden className="inline-block w-2 h-4 align-middle bg-mint animate-[blink_1s_steps(1)_infinite]" /></p>
+          <p className="text-fg"><span className="text-mint">✓</span> เปิดรับงานฟรีแลนซ์ · เว็บ แอป ระบบ</p>
+          <TerminalPrompt />
         </div>
       </div>
     </div>
@@ -90,29 +91,44 @@ export default function Home() {
         </div>
       </section>
 
-      {/* About */}
+      {/* About — photo with quick facts, a one-line statement, then how I work */}
       <section id="about" className="py-24 px-6 scroll-mt-16">
         <div className="max-w-[1100px] mx-auto">
           <SectionTitle path="about" text="เกี่ยวกับผม" />
-          <FadeIn className="flex flex-col md:flex-row items-start gap-10 md:gap-16">
-            <ProfileCard />
-            <div className="flex-1 max-w-[40rem]">
-              <p className="text-fg-2 leading-7">
-                ผมชอบสร้างของที่คนใช้งานได้จริง ตอนนี้ทำ frontend ให้เว็บเช่า Cloud PC ด้วย Next.js
-                เคยแก้ระบบชำระเงินของแอปบน Google Play และทำเครื่องมือ open source ของตัวเอง
-              </p>
-              <ul className="mt-8 space-y-6">
+          <FadeIn className="grid md:grid-cols-[260px_1fr] gap-10 md:gap-16 items-start">
+            <div>
+              <img src={asset("/profile.jpg")} alt="ปฏิภาณ เรืองยงค์" width={520} height={650} className="w-full max-w-[260px] aspect-[4/5] object-cover object-top rounded-2xl border border-fg/8" />
+              <dl className="mt-6 space-y-3 text-sm">
                 {[
-                  { title: "Frontend / Full-Stack", desc: "Next.js, React, TypeScript, Tailwind — ตั้งแต่หน้า landing ระบบสมาชิก จนถึงระบบเติมเงินในงานจริง" },
+                  ["ตอนนี้", `${timeline[0].title} · ${timeline[0].company}`],
+                  ["เรียน", `วิทยาการคอมพิวเตอร์ มรภ.สุรินทร์`],
+                  ["รับงาน", "ฟรีแลนซ์ เว็บ แอป และระบบหลังบ้าน"],
+                ].map(([k, v]) => (
+                  <div key={k} className="grid grid-cols-[4.5rem_1fr] gap-3">
+                    <dt className="font-mono text-fg-3">{k}</dt>
+                    <dd className="text-fg-2">{v}</dd>
+                  </div>
+                ))}
+              </dl>
+            </div>
+            <div>
+              <p className="text-2xl md:text-[28px] leading-snug">
+                <span className="text-fg">ผมชอบสร้างของที่คนใช้งานได้จริง</span>{" "}
+                <span className="text-fg-2">ตอนนี้ทำ frontend ให้เว็บเช่า Cloud PC ด้วย Next.js เคยแก้ระบบชำระเงินของแอปบน Google Play และทำเครื่องมือ open source ของตัวเอง</span>
+              </p>
+              <ol className="mt-12 grid sm:grid-cols-3 gap-8 border-t border-fg/8 pt-8">
+                {[
+                  { title: "Frontend / Full-Stack", desc: "Next.js, React, TypeScript, Tailwind ตั้งแต่หน้า landing ระบบสมาชิก จนถึงระบบเติมเงินในงานจริง" },
                   { title: "Mobile & IoT", desc: "Kotlin + Jetpack Compose และ Expo เชื่อมอุปกรณ์ ESP32 ผ่าน Supabase แบบ real-time" },
                   { title: "แก้ปัญหาให้จบ", desc: "ระบบชำระเงินที่กันรายการซ้ำ มีเทสต์ครอบคลุม และออกแบบโดยคิดเรื่องความปลอดภัยก่อน" },
-                ].map(c => (
-                  <li key={c.title} className="border-l border-fg/12 pl-4">
-                    <h3 className="font-medium text-fg">{c.title}</h3>
-                    <p className="mt-1 text-sm text-fg-2">{c.desc}</p>
+                ].map((c, i) => (
+                  <li key={c.title}>
+                    <p className="font-mono text-sm text-fg-3">0{i + 1}</p>
+                    <h3 className="mt-2 font-medium text-fg">{c.title}</h3>
+                    <p className="mt-2 text-sm leading-6 text-fg-2">{c.desc}</p>
                   </li>
                 ))}
-              </ul>
+              </ol>
             </div>
           </FadeIn>
         </div>
@@ -122,51 +138,60 @@ export default function Home() {
       <section id="skills" className="py-24 px-6 bg-deep scroll-mt-16">
         <div className="max-w-[1100px] mx-auto">
           <SectionTitle path="skills" text="ทักษะ" />
-          <div className="grid md:grid-cols-2 gap-4">
-            {skills.map((s, i) => (
-              <FadeIn key={s.cat} delay={i * 0.05}>
-                <div className={`${card} p-6 h-full`}>
-                  <h3 className="flex items-center gap-2 text-sm font-medium text-fg-2 mb-4"><Icon name={s.icon} className="w-4 h-4 text-fg-3" />{s.cat}</h3>
-                  <div className="flex flex-wrap gap-2">
-                    {s.items.map(item => <span key={item} className="bg-raised text-fg-2 px-3 py-1 rounded-md text-sm">{item}</span>)}
-                  </div>
-                </div>
-              </FadeIn>
-            ))}
-          </div>
+          <SkillsGrep skills={skills} projects={projects} miniProjects={miniProjects} />
         </div>
       </section>
 
-      {/* Projects — bento grid (see components/ProjectsBento.tsx) */}
+      {/* Projects — window cards + other work table (see components/Projects.tsx) */}
       <section id="projects" className="py-24 px-6 scroll-mt-16">
         <div className="max-w-[1100px] mx-auto">
           <SectionTitle path="projects" text="ผลงาน" />
-          <ProjectsBento projects={projects} miniProjects={miniProjects} />
+          <Projects projects={projects} miniProjects={miniProjects} />
         </div>
       </section>
 
-      {/* Experience — line + dots on the left, the current job's dot in mint */}
+      {/* Experience — the current job as a full card, earlier roles as résumé rows; each links to the project it produced */}
       <section id="experience" className="py-24 px-6 bg-deep scroll-mt-16">
-        <div className="max-w-[760px] mx-auto">
+        <div className="max-w-[1100px] mx-auto">
           <SectionTitle path="experience" text="ประสบการณ์" />
-          <ol className="relative border-l border-fg/12 ml-1 space-y-6">
-            {timeline.map((t, i) => (
-              <li key={t.company} className="relative pl-6 md:pl-8">
-                <span aria-hidden className={`absolute -left-[5px] top-7 w-2.5 h-2.5 rounded-full ${i === 0 ? "bg-mint" : "bg-fg-3"}`} />
-                <FadeIn delay={Math.min(i, 5) * 0.05}>
-                  <div className={`${card} p-6`}>
-                    <p className="font-mono text-xs text-fg-3">{t.year}</p>
-                    <h3 className="mt-2 text-lg font-medium text-fg">{t.title}</h3>
-                    <p className="text-sm text-fg-2">{t.company}</p>
-                    <ul className="mt-4 space-y-2 text-sm text-fg-2">
-                      {t.items.map(item => <li key={item} className="flex items-start gap-3"><span aria-hidden className="mt-2 w-1 h-1 rounded-full bg-fg-3 shrink-0" />{item}</li>)}
-                    </ul>
-                    {t.images && <Gallery images={t.images.map((src, j) => ({ src, alt: `${t.company} ${j + 1}` }))} />}
+          {timeline.map((t, i) => {
+            const p = projects.find(p => p.slug === t.slug);
+            const body = (
+              <div>
+                <h3 className={`${i === 0 ? "text-2xl" : "text-lg"} font-medium text-fg`}>{t.title}</h3>
+                <p className="mt-1 text-fg-2">{t.company}</p>
+                <ul className="mt-4 space-y-2 text-sm text-fg-2 max-w-[640px]">
+                  {t.items.map(item => <li key={item} className="flex items-start gap-3"><span aria-hidden className="mt-2 w-1 h-1 rounded-full bg-fg-3 shrink-0" />{item}</li>)}
+                </ul>
+                {t.images && <Gallery images={t.images.map((src, j) => ({ src, alt: `${t.company} ${j + 1}` }))} />}
+                {p && (
+                  <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-3">
+                    <div className="flex flex-wrap gap-1.5">{p.tags.slice(0, 4).map(tag => <span key={tag} className="px-2 py-0.5 rounded bg-raised text-fg-2 text-xs">{tag}</span>)}</div>
+                    <Link href={`/projects/${p.slug}/`} className="text-sm text-mint hover:text-mint/80 transition-colors rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-mint">ดูผลงาน {p.title} →</Link>
                   </div>
-                </FadeIn>
-              </li>
-            ))}
-          </ol>
+                )}
+              </div>
+            );
+            const date = (
+              <div className="font-mono text-sm text-fg-3">
+                {i === 0 && <p className="flex items-center gap-2 mb-1 text-mint"><span aria-hidden className="w-1.5 h-1.5 rounded-full bg-mint" />ทำงานอยู่</p>}
+                {t.year}
+              </div>
+            );
+            const grid = "grid md:grid-cols-[200px_1fr] gap-3 md:gap-8";
+            return i === 0
+              ? <FadeIn key={t.company}><div className={`${grid} rounded-2xl border border-fg/8 bg-card p-6 md:p-8 mb-4`}>{date}{body}</div></FadeIn>
+              : <FadeIn key={t.company} delay={Math.min(i, 4) * 0.05}><div className={`${grid} px-6 md:px-8 py-8 border-b border-fg/8`}>{date}{body}</div></FadeIn>;
+          })}
+          {/* education sits apart from jobs, on the same columns */}
+          <div className="grid md:grid-cols-[200px_1fr] gap-3 md:gap-8 px-6 md:px-8 py-8">
+            <p className="font-mono text-sm text-fg-3">{education.year}</p>
+            <div>
+              <p className="text-sm text-fg-3">การศึกษา</p>
+              <p className="mt-1 text-fg">{education.field}</p>
+              <p className="text-fg-2">{education.school}</p>
+            </div>
+          </div>
         </div>
       </section>
 
@@ -174,45 +199,76 @@ export default function Home() {
       <section id="blog" className="py-24 px-6 scroll-mt-16">
         <div className="max-w-[1100px] mx-auto">
           <SectionTitle path="blog" text="บทความ" />
-          <div className="grid md:grid-cols-3 gap-4">
-            {posts.map((post, i) => (
-              <FadeIn key={post.slug} delay={i * 0.05}>
-                <Link href={`/blog/${post.slug}/`} className={`${card} p-6 h-full flex flex-col`}>
-                  <p className="font-mono text-xs text-fg-3">{post.tag}</p>
-                  <h3 className="mt-3 mb-2 font-medium leading-snug text-fg">{post.title}</h3>
-                  <p className="text-sm text-fg-2 mb-4 flex-1 line-clamp-3">{post.desc}</p>
-                  <p className="text-xs text-fg-3">{post.date} · อ่านต่อ →</p>
-                </Link>
-              </FadeIn>
-            ))}
-          </div>
+          {/* a listing, not cards: scans fast and grows with every new post */}
+          <ul className="border-t border-fg/8">
+            {posts.map((post, i) => {
+              const p = projects.find(p => p.slug === post.project);
+              return (
+                <li key={post.slug}>
+                  <FadeIn delay={Math.min(i, 4) * 0.05}>
+                    <Link href={`/blog/${post.slug}/`} className="group grid md:grid-cols-[140px_1fr_auto] gap-2 md:gap-8 py-6 md:px-4 border-b border-fg/8 transition-colors duration-150 hover:bg-fg/[0.03] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-mint rounded">
+                      <p className="font-mono text-sm text-fg-3 md:pt-1">{post.date}</p>
+                      <div className="min-w-0">
+                        <h3 className="text-lg font-medium leading-snug text-fg">{post.title}</h3>
+                        <p className="mt-1 text-sm text-fg-2 line-clamp-2 md:line-clamp-1">{post.desc}</p>
+                        <p className="mt-3 font-mono text-xs text-fg-3">{post.tag}{p && <> · เบื้องหลัง {p.title}</>}</p>
+                      </div>
+                      <span aria-hidden className="hidden md:block pt-1 text-sm text-fg-3 group-hover:text-mint transition-colors">อ่าน →</span>
+                    </Link>
+                  </FadeIn>
+                </li>
+              );
+            })}
+          </ul>
         </div>
       </section>
 
-      {/* Contact */}
+      {/* Contact — mirrors the hero: the ask on the left, a contact.txt window on the right */}
       <section id="contact" className="py-24 px-6 bg-deep scroll-mt-16">
         <div className="max-w-[1100px] mx-auto">
           <SectionTitle path="contact" text="ติดต่อ" />
-          <div className="grid md:grid-cols-3 gap-4 mb-12">
-            {([
-              { icon: "mail", title: "Email", value: contact.email, href: `mailto:${contact.email}` },
-              { icon: "call", title: "Phone", value: contact.phone, href: `tel:${contact.phone.replaceAll("-", "")}` },
-              { icon: "github", title: "GitHub", value: contact.githubName, href: contact.github },
-            ] as const).map((c, i) => (
-              <FadeIn key={c.title} delay={i * 0.05}>
-                <a href={c.href} {...(c.href.startsWith("http") && { target: "_blank", rel: "noreferrer" })} className={`${card} flex items-center gap-4 p-5`}>
-                  <span className="w-10 h-10 shrink-0 rounded-lg bg-raised text-fg-2 flex items-center justify-center"><Icon name={c.icon} className="w-[18px] h-[18px]" /></span>
-                  <span className="min-w-0">
-                    <span className="block text-sm text-fg-3">{c.title}</span>
-                    <span className="block text-sm text-fg break-all">{c.value}</span>
-                  </span>
-                </a>
-              </FadeIn>
-            ))}
-          </div>
-          <div className="flex flex-col sm:flex-row sm:items-center gap-6">
-            <p className="text-lg text-fg-2">พร้อมเริ่มฝึกงาน และต่อยอดเป็นพนักงานประจำ</p>
-            <a href={`mailto:${contact.email}`} className={`${btnPrimary} w-fit`}><Icon name="mail" className="w-[18px] h-[18px]" />ส่ง Email หาผม</a>
+          <div className="grid md:grid-cols-[1fr_minmax(0,440px)] gap-10 md:gap-16 items-center">
+            <FadeIn>
+              <p className="text-3xl md:text-4xl font-medium leading-tight text-fg">เปิดรับงานฟรีแลนซ์<br />และโอกาสร่วมงานใหม่ ๆ</p>
+              <p className="mt-4 max-w-[34rem] text-fg-2 leading-7">รับทั้งงานเป็นโปรเจกต์และงานต่อเนื่อง เล่าสิ่งที่อยากได้มาทางอีเมลได้เลยครับ</p>
+              {/* what I take on: each line is backed by a project on this page */}
+              <ul className="mt-8 grid sm:grid-cols-2 gap-x-8 gap-y-4 max-w-[36rem]">
+                {[
+                  ["เว็บไซต์และเว็บแอป", "Next.js, React, ระบบสมาชิก"],
+                  ["แอปมือถือ", "Android (Kotlin), Expo"],
+                  ["ระบบหลังบ้านและชำระเงิน", "API, ฐานข้อมูล, Omise"],
+                  ["เครื่องมือ desktop และงานอัตโนมัติ", "Tauri, Electron, Python"],
+                ].map(([t, d]) => (
+                  <li key={t} className="border-l border-fg/12 pl-4">
+                    <p className="text-sm font-medium text-fg">{t}</p>
+                    <p className="font-mono text-xs text-fg-3 mt-1">{d}</p>
+                  </li>
+                ))}
+              </ul>
+              <div className="mt-8 flex flex-wrap gap-3">
+                <a href={`mailto:${contact.email}`} className={btnPrimary}><Icon name="mail" className="w-[18px] h-[18px]" />ส่ง Email หาผม</a>
+                <CopyEmail email={contact.email} className={btnSecondary} />
+              </div>
+            </FadeIn>
+            <FadeIn delay={0.05}>
+              <Window label="~/contact.txt">
+                <ul className="p-2 font-mono text-sm">
+                  {([
+                    { icon: "mail", key: "email", value: contact.email, href: `mailto:${contact.email}` },
+                    { icon: "call", key: "phone", value: contact.phone, href: `tel:${contact.phone.replaceAll("-", "")}` },
+                    { icon: "github", key: "github", value: `${contact.githubName} ↗`, href: contact.github },
+                  ] as const).map(c => (
+                    <li key={c.key}>
+                      <a href={c.href} {...(c.href.startsWith("http") && { target: "_blank", rel: "noreferrer" })} className="grid grid-cols-[1.25rem_4rem_1fr] items-center gap-3 px-3 py-3 rounded-lg transition-colors duration-150 hover:bg-fg/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-mint">
+                        <Icon name={c.icon} className="w-4 h-4 text-fg-3" />
+                        <span className="text-fg-3">{c.key}</span>
+                        <span className="min-w-0 truncate font-sans text-fg">{c.value}</span>
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              </Window>
+            </FadeIn>
           </div>
         </div>
       </section>
