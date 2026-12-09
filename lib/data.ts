@@ -69,7 +69,7 @@ export const projects: Project[] = [
       { src: "/projects/devdonate/donate.png", alt: "หน้าบริจาค" },
       { src: "/projects/devdonate/dashboard.png", alt: "Dashboard ของสตรีมเมอร์" },
       { src: "/projects/devdonate/widget.png", alt: "OBS alert widget" },
-      { src: "/projects/devdonate/architecture.png", alt: "สถาปัตยกรรมระบบ" },
+      { src: "/projects/devdonate/architecture.webp", alt: "สถาปัตยกรรมระบบ" },
     ],
     note: "repo ส่วนตัว (งานวิจัย) ขอดูโค้ดได้ตอนสัมภาษณ์",
   },

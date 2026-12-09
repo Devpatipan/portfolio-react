@@ -73,7 +73,8 @@ export default function Home() {
               <a href="#contact" className={btnSecondary}>ติดต่อผม</a>
             </div>
           </div>
-          <FadeIn delay={0.1}><Terminal /></FadeIn>
+          {/* no FadeIn here: the portrait is the first big paint, keep it visible before JS loads */}
+          <Terminal />
         </div>
       </header>
 
