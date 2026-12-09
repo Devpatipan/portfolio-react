@@ -1,0 +1,129 @@
+import { postMetadata, postSchema } from "@/lib/seo";
+import JsonLd from "@/components/JsonLd";
+
+export const metadata = postMetadata("esp32-supabase-realtime");
+
+<JsonLd data={postSchema("esp32-supabase-realtime")} />
+
+# กล่องยา ESP32 คุยกับแอป Expo ผ่าน Supabase
+
+*ก.ย. 2026 · IoT*
+
+
+CareMate เป็นแอปสำหรับลูกหลานที่ดูแลผู้สูงอายุ ทำงานคู่กับกล่องเตือนยาที่ทำจากบอร์ด KidBright32 iP (ESP32) เขียนด้วย MicroPython พอถึงเวลายา กล่องจะส่งเสียง ผู้สูงอายุกดปุ่มบนกล่องว่าทานแล้ว แล้วแอปของลูกหลานจะอัปเดตทันที
+
+ทั้งระบบไม่มี backend ที่ผมเขียนเองแยกออกมา ใช้ Supabase อย่างเดียว โพสต์นี้เล่าว่าแต่ละส่วนคุยกันยังไง
+
+## ภาพรวม: ใครคุยกับอะไร
+
+README ของโปรเจกต์แบ่งเส้นทางไว้สามเส้น
+
+- **กล่อง** คุยกับ Edge Functions สองตัวคือ `device-poll` และ `device-confirm` ยืนยันตัวด้วย `device_key`
+- **แอป** (Expo / React Native) คุยกับ Postgres ตรงๆ ด้วย anon key โดยมี RLS คุมสิทธิ์ และฟังการเปลี่ยนแปลงผ่าน Realtime
+- **cron** เรียก `check-missed-doses` ทุกนาที เพื่อหายาที่พลาดแล้วส่ง push
+
+กล่องไม่มีบัญชีผู้ใช้ จึงผ่าน RLS ไม่ได้ Edge Function เลยเป็นด่านกลาง รับ `device_key` มาตรวจ แล้วใช้ service role ฝั่ง server อ่านเขียนข้อมูลแทน service role key จึงไม่เคยอยู่บนกล่อง ฟังก์ชันทั้งสอง deploy ด้วย `--no-verify-jwt` เพราะกล่องไม่ได้ส่ง JWT มา ส่วน `device_key` สร้างในฐานข้อมูลด้วย `gen_random_bytes(16)` และเป็น `unique`
+
+## device-poll: กล่องถามทุก 20 วินาที
+
+firmware วนลูปทุก `POLL_SECONDS = 20` ส่ง POST ที่มีแค่ `device_key` ไปที่ `device-poll` ฟังก์ชันจะอัปเดต `last_seen` (แอปใช้ดูว่ากล่องออนไลน์ไหม) แล้วคำนวณว่ามียาไหนที่ต้องเตือน "ตอนนี้"
+
+```ts
+for (const r of rems ?? []) {
+  const days: number[] = r.days ?? [];
+  if (days.length && !days.includes(weekday)) continue;
+  const [h, m] = String(r.time).split(':').map((n: string) => parseInt(n, 10));
+  const dueMin = h * 60 + m;
+  if (nowMin < dueMin) continue;                 // ยังไม่ถึงเวลา
+  if (nowMin > dueMin + ALARM_WINDOW) continue;  // เลยหน้าต่างเตือน (cron จะจัดการ "พลาดยา")
+  const ev = latest[r.id];
+  if (ev) {
+    if (ev.status === 'taken') continue;
+    if (ev.status === 'snoozed') {
+      const mins = (nowUtc.getTime() - new Date(ev.created_at).getTime()) / 60000;
+      if (mins < SNOOZE_MIN) continue;           // ยังอยู่ในช่วงเลื่อน
+    }
+  }
+  due.push({ reminder_id: r.id, name: (r as any).medications?.name ?? 'ยา', time: String(r.time).slice(0, 5) });
+}
+```
+
+เตือนได้ภายใน 30 นาทีหลังถึงเวลา (`ALARM_WINDOW`) ทานแล้วไม่เตือน กดเลื่อนไว้จะเงียบ 10 นาที (`SNOOZE_MIN`) เวลาไทยใช้ offset คงที่ `TZ_OFFSET_MIN = 7 * 60`
+
+response ของ `device-poll` ยังใช้ส่งคำสั่งจากแอปไปถึงกล่องด้วย ปุ่ม "ทดสอบเสียง" กับ "รีเซ็ต WiFi" ในแอปแค่เขียน timestamp ลงคอลัมน์ `test_ring_at` หรือ `wifi_reset_at` ของตาราง `devices` พอกล่อง poll รอบถัดไป ฟังก์ชันจะเช็กว่า timestamp ยังไม่เกิน 10 นาที แล้วเคลียร์ทิ้งทันทีให้คำสั่งทำงานครั้งเดียว กล่องจึงไม่ต้องเปิดพอร์ตรอรับคำสั่ง
+
+## device-confirm: ปุ่มบนกล่อง
+
+ตอนกล่องดัง firmware จะเล่นเสียงสูงสุด 120 วินาที ระหว่างนั้นทุก 8 วินาทีจะ poll ซ้ำ ถ้ายาที่กำลังเตือนหายไปจากรายการแล้ว (เช่น ลูกหลานกดบันทึกจากแอปแทน) ก็หยุดดัง
+
+```python
+if sw1.value() == 0:
+    silence(); ok_feedback()
+    for d in due:
+        if d["reminder_id"] != "test":
+            confirm(device_key, d["reminder_id"], "taken")
+    return
+if sw2.value() == 0:
+    silence(); beep(1600, 200)
+    for d in due:
+        if d["reminder_id"] != "test":
+            confirm(device_key, d["reminder_id"], "snoozed")
+    return
+```
+
+ปุ่ม S1 คือทานแล้ว S2 คือขอเลื่อน รายการที่มาจากปุ่มทดสอบเสียงจะใช้ id เป็น `"test"` จึงไม่ถูกส่งไปบันทึก
+
+ฝั่ง `device-confirm` ตรวจว่า `action` ต้องเป็น `taken` หรือ `snoozed` เท่านั้น และตรวจว่า reminder นั้นเป็นของผู้ป่วยคนเดียวกับที่ผูกกับกล่อง (comment ในโค้ดเขียนว่า "กันกดข้ามคน") จากนั้น insert แถวใหม่ลง `med_events` พร้อม `source: 'box'`
+
+firmware ยังรับมือกรณีที่ key ใช้ไม่ได้ด้วย ถ้า `device-poll` ตอบ 403 ติดกันสามครั้ง (เช่นผู้ดูแลถอดกล่องออกในแอป) กล่องจะล้าง config แล้วรีสตาร์ตเข้าโหมดตั้งค่า โหมดนี้กล่องจะปล่อย WiFi ชื่อ `CareMate-Setup` เป็น captive portal ให้กรอก WiFi บ้านกับ `device_key` ใหม่จากมือถือ
+
+## Realtime: แอปรู้ทันทีโดยไม่ต้อง refetch
+
+พอ `device-confirm` insert ลง `med_events` แอปจะรู้ผ่าน Supabase Realtime hook `useRealtimeSync` เปิด channel ต่อผู้ป่วยหนึ่งคน ฟัง `postgres_changes` ของแปดตารางโดยกรองด้วย `patient_id` ของผู้ป่วยที่กำลังดูอยู่ พอมี event เข้ามา hook ไม่ได้เอา payload มาใช้ แต่ invalidate query key ของ React Query ที่เกี่ยวข้อง เช่น `med_events` เปลี่ยนจะ invalidate `todayDoses` และ `adherence7d` ข้อมูลบนจอจึงมาจาก query ชุดเดียวกับตอนเปิดแอปปกติ (ตารางต้องถูกเพิ่มเข้า publication `supabase_realtime` ก่อน ตาม comment ในไฟล์)
+
+## pg_cron: หายาที่พลาด
+
+ถ้าไม่มีใครกดอะไรเลย ระบบต้องแจ้งลูกหลานเอง `PUSH_SETUP.md` ให้เปิด extension `pg_cron` กับ `pg_net` แล้วตั้ง job ด้วย schedule `* * * * *` ให้ `net.http_post` ไปเรียก `check-missed-doses` ทุกนาที
+
+ฟังก์ชันนี้หา reminder ที่เลยเวลามาเกิน 15 นาที (`GRACE_MINUTES`) และวันนี้ยังไม่มี `med_events` ของ reminder นั้นเลย เจอแล้วทำสามอย่าง
+
+1. insert `med_events` สถานะ `missed` ซึ่งใช้เป็นตัวกันซ้ำด้วย รอบถัดไปจะไม่แจ้งซ้ำเพราะวันนี้มี event แล้ว
+2. insert แถวลง `alerts` ซึ่ง Realtime จะส่งต่อให้หน้าแจ้งเตือนในแอปเอง
+3. หา caregiver ทุกคนของผู้ป่วยจาก `caregiver_patient` ดึง Expo push token แล้วส่งไปที่ Expo Push API ครั้งละ 100 ข้อความ
+
+ถ้าดูตัวเลขของสองฟังก์ชันคู่กัน จะเห็นว่าทั้งสองทำงานซ้อนกันอยู่ช่วงหนึ่ง cron แจ้งลูกหลานที่นาทีที่ 15 ส่วนกล่องยังเตือนต่อไปได้จนถึงนาทีที่ 30 เพราะ `device-poll` ข้ามเฉพาะสถานะ `taken` กับ `snoozed` ไม่ได้ข้าม `missed` ลูกหลานจึงได้ push ขณะที่กล่องยังเตือนอยู่
+
+## RLS: ผู้ดูแลเห็นเฉพาะผู้ป่วยของตัวเอง
+
+แอปใช้ anon key คุยกับฐานข้อมูลตรงๆ ความปลอดภัยทั้งหมดจึงอยู่ที่ RLS ใน `rls_policies.sql` หัวใจคือฟังก์ชันเดียว
+
+```sql
+create or replace function public.is_caregiver_of(pid uuid)
+returns boolean language sql security definer stable
+set search_path = public
+as $$
+  select exists (
+    select 1 from caregiver_patient
+    where caregiver_id = auth.uid() and patient_id = pid
+  );
+$$;
+
+-- ใช้ซ้ำกับทุกตารางที่มี patient_id
+execute format(
+  'create policy cm_%s_all on %I for all using (is_caregiver_of(patient_id)) with check (is_caregiver_of(patient_id))',
+  tbl, tbl
+);
+```
+
+ฟังก์ชันเป็น `security definer` เพื่อข้าม RLS ภายในตัวเอง comment ระบุว่ากัน recursion เพราะ `caregiver_patient` ก็มี policy ของตัวเอง policy ของแปดตารางที่มี `patient_id` สร้างด้วยลูปเดียว ส่วน `push_tokens` กับ `caregiver_patient` เช็ก `caregiver_id = auth.uid()` ตรงๆ ไฟล์ใช้ `drop policy if exists` ก่อนสร้างทุกครั้งจึงรันซ้ำได้
+
+Edge Functions ใช้ service role ซึ่งข้าม RLS ทั้งหมด จึงต้องตรวจสิทธิ์เองในโค้ด อย่างการเช็กว่า reminder เป็นของผู้ป่วยคนเดียวกับกล่องใน `device-confirm`
+
+## สรุป
+
+- อุปกรณ์ที่ไม่มีบัญชีผู้ใช้ให้คุยผ่าน Edge Function ที่ตรวจ device key แล้วใช้ service role แทน
+- ส่งคำสั่งไปถึงอุปกรณ์ด้วยคอลัมน์ timestamp ที่เคลียร์หลังอ่าน ใช้ polling อย่างเดียวก็พอ
+- Realtime ใช้บอกแค่ว่าข้อมูลเปลี่ยน แล้วให้ React Query ดึงข้อมูลใหม่เอง
+- งานที่ต้องเกิดแม้ไม่มีใครทำอะไร ให้ pg_cron เรียก Edge Function และใช้แถวใน `med_events` กันซ้ำ
+
+โค้ดจริง: https://github.com/Devpatipan/caremate

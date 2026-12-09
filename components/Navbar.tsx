@@ -1,0 +1,39 @@
+'use client';
+import { useEffect, useState } from 'react';
+import Link from 'next/link';
+import { usePathname } from 'next/navigation';
+
+const links = [
+  ['about', 'เกี่ยวกับ'], ['skills', 'ทักษะ'], ['projects', 'ผลงาน'],
+  ['experience', 'ประสบการณ์'], ['blog', 'บทความ'], ['contact', 'ติดต่อ'],
+];
+
+export default function Navbar() {
+  const [open, setOpen] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
+  const home = usePathname() === '/';
+
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 40);
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
+
+  // Transparent over the hero; solid dark once scrolled, on subpages, or with the mobile menu open.
+  const solid = scrolled || !home || open;
+
+  return (
+    <nav className={`fixed top-0 inset-x-0 z-50 transition-colors duration-150 ${solid ? 'bg-page/85 backdrop-blur-md border-b border-fg/8' : 'bg-transparent'}`}>
+      <div className="max-w-[1100px] mx-auto px-6 h-16 flex items-center justify-between">
+        <Link href="/" className="text-base font-semibold text-fg">Patipan.dev</Link>
+        <div className={`${open ? 'flex' : 'hidden'} md:flex flex-col md:flex-row absolute md:static top-16 left-0 right-0 bg-page md:bg-transparent p-6 md:p-0 gap-6 md:gap-8 border-b border-fg/8 md:border-0`}>
+          {links.map(([id, label]) => (
+            <Link key={id} href={`/#${id}`} onClick={() => setOpen(false)} className={`text-sm transition-colors duration-150 text-fg-2 hover:text-fg`}>{label}</Link>
+          ))}
+        </div>
+        <button onClick={() => setOpen(!open)} aria-label="เปิดเมนู" aria-expanded={open} className={`md:hidden text-2xl bg-transparent border-none text-fg`}>&#9776;</button>
+      </div>
+    </nav>
+  );
+}
